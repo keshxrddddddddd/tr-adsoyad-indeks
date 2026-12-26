@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Türkçe Karakter Normalizasyonu ve Büyük Veri Ad Soyad İndeksleme</title>
+  <meta name="description" content="Büyük veri veritabanlarında Türkçe I/İ ve ı/i dönüşüm sorunları, Unicode NFD/NFC normalizasyonu, tr-TR harmanlama ve n-gram indeksleme teknikleri.">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #ffffff;
+      --surface-alt: #f1f5f9;
+      --ink: #0f172a;
+      --muted: #475569;
+      --primary: #4f46e5;
+      --cyan: #0891b2;
+      --border: #cbd5e1;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+      background: var(--surface-alt);
+      color: var(--ink);
+      line-height: 1.68;
+    }
+    nav.topbar {
+      background: var(--bg);
+      color: #f8fafc;
+      padding: 1rem 1.5rem;
+      border-bottom: 2px solid var(--primary);
+    }
+    .topbar-inner {
+      max-width: 1020px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    .brand {
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #e0e7ff;
+    }
+    .meta-tag {
+      font-size: 0.82rem;
+      color: #94a3b8;
+    }
+    .wrapper {
+      max-width: 1020px;
+      margin: 2rem auto;
+      padding: 0 1.5rem;
+    }
+    .intro-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--primary);
+      border-radius: 6px;
+      padding: 2rem;
+      margin-bottom: 1.75rem;
+    }
+    h1 {
+      font-size: clamp(1.55rem, 2.8vw, 2.15rem);
+      line-height: 1.25;
+      margin-bottom: 0.75rem;
+    }
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      margin-bottom: 1.75rem;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1.5rem;
+    }
+    h2 {
+      font-size: 1.18rem;
+      color: var(--primary);
+      margin-bottom: 0.75rem;
+    }
+    p { margin-bottom: 0.9rem; }
+    p:last-child { margin-bottom: 0; }
+    a { color: var(--cyan); text-decoration: underline; }
+    .matrix {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1.5rem;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.75rem;
+      font-size: 0.9rem;
+    }
+    th, td {
+      padding: 0.65rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th {
+      background: #eef2ff;
+      color: #312e81;
+    }
+    code {
+      background: #e2e8f0;
+      padding: 0.12rem 0.35rem;
+      border-radius: 3px;
+      font-size: 0.88em;
+    }
+    footer {
+      max-width: 1020px;
+      margin: 0 auto 2.5rem;
+      padding: 0 1.5rem;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    @media (max-width: 740px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="topbar" aria-label="Üst Bilgi">
+    <div class="topbar-inner">
+      <span class="brand">VERİ MÜHENDİSLİĞİ NOTLARI</span>
+      <span class="meta-tag">Bölüm: Metin İşleme &amp; İndeksleme</span>
+    </div>
+  </nav>
+
+  <main class="wrapper">
+    <section class="intro-box">
+      <h1>Türkçe Karakter Normalizasyonu ve Büyük Veri Ad Soyad İndeksleme</h1>
+      <p>Milyonlarca satırlık kişi kaydını barındıran arama motorlarında en yaygın indeks sapması, İngilizce yerel ayarlara göre yapılan büyük-küçük harf dönüşümlerinden kaynaklanır. Doğru bir <a href="https://panelciler.xyz/ad-soyad-sorgu">ad soyad arama dizini</a> kurmak için Unicode kod noktalarının ve Türkçe harmanlama kurallarının katı biçimde uygulanması şarttır. Özellikle çoklu kaynaklardan beslenen veri ambarlarında karakter kodlaması tutarsızlıkları, aynı kişinin birden fazla tekil kimlikle saklanmasına yol açar.</p>
+    </section>
+
+    <div class="two-col">
+      <article class="card">
+        <h2>Türkçe I / İ Paradoksu ve Locale Sorunu</h2>
+        <p>Varsayılan POSIX veya <code>en-US</code> yerel ayarlarında büyük <code>I</code> harfi küçük <code>i</code>'ye, küçük <code>i</code> ise büyük <code>I</code>'ya dönüştürülür. Oysa Türkçede noktalı <code>i/İ</code> ile noktasız <code>ı/I</code> iki ayrı harftir ve birbirinin yerine geçemez.</p>
+        <p>İndeksleme hattında <code>tr-TR</code> yerel ayarını zorunlu kılmayan bir ETL süreci, "IŞIK" ile "İSMAİL" gibi kayıtları yanlış öbeklere ayırır ve geri çağırma oranını ciddi ölçüde düşürür. Bu durum hem SQL sorgularında hem de ters indeks motorlarında sessiz eşleşme hataları doğurur.</p>
+      </article>
+
+      <article class="card">
+        <h2>NFC / NFKD Normalizasyonu ve Diakritik Katlama</h2>
+        <p>Farklı klavye düzenlerinden ve eski işletim sistemlerinden gelen birleşik karakterler (örneğin <code>U+0069</code> + <code>U+0307</code>) önce Unicode NFC biçimine getirilmelidir. Ardından hem tam eşleşme hem de aksansız arama desteği için ikiz bir ASCII katlanmış sütun üretilir.</p>
+        <p>Bu mimaride <code>ç, ğ, ı, ö, ş, ü</code> karakterleri hem orijinal haliyle hem de <code>c, g, i, o, s, u</code> karşılıklarıyla paralel olarak indekslenir. Ayrıca çift isimli kayıtlarda belirteç parçalama (tokenization) uygulanarak ad sırası değişiklikleri de kapsanır.</p>
+      </article>
+    </div>
+
+    <section class="matrix">
+      <h2>Büyük Veri İndeksleme Stratejileri Karşılaştırması</h2>
+      <p>Kurumsal <a href="https://panelciler.xyz/">veri indeksleme sistemleri</a>, sorgu gecikmesini düşük tutmak amacıyla sorgu türüne ve bellek bütçesine göre aşağıdaki üç katmanlı yapıyı birlikte kullanır. Her katman kendi puanlama ağırlığını üreterek sonuç kümesini kesinliğe göre sıralar:</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Yöntem</th>
+            <th>Kullanım Senaryosu</th>
+            <th>Bellek Maliyeti</th>
+            <th>Hata Toleransı</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Kanonik B-Tree Önek</td>
+            <td>Tam ad ve soyad başlangıç eşleşmesi</td>
+            <td>Düşük</td>
+            <td>Yok (Tam yazım gerekir)</td>
+          </tr>
+          <tr>
+            <td>Trigram (pg_trgm / N-gram)</td>
+            <td>Kısmi hece ve yazım hatası toleransı</td>
+            <td>Orta-Yüksek</td>
+            <td>Yüksek (Levenshtein uyumlu)</td>
+          </tr>
+          <tr>
+            <td>Çift Sütunlu Fonetik Anahtar</td>
+            <td>Çifte adlar ve ses benzerliği</td>
+            <td>Düşük</td>
+            <td>Orta (Kural tabanlı)</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer>
+    <p>Türkçe Bilgi Geri Getirme Standartları · İlgili kaynak: <a href="https://dijitalverirehberi2026.blogspot.com/">Dijital Veri Rehberi</a></p>
+  </footer>
+</body>
+</html>
